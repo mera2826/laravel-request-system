@@ -2,7 +2,41 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ServiceRequestController;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+
+
+// Lab 10: Application liveness check
+Route::get('/health/live', function () {
+    return response()->json([
+        'status' => 'alive',
+        'timestamp' => now()->toIso8601String(),
+    ], 200);
+});
+
+// Lab 10: Database readiness check
+Route::get('/health/ready', function () {
+    try {
+        DB::connection()->getPdo();
+
+        return response()->json([
+            'status' => 'ready',
+            'database' => 'connected',
+            'timestamp' => now()->toIso8601String(),
+        ], 200);
+    } catch (Throwable $exception) {
+        Log::error('health.check.failed', [
+            'check' => 'database_readiness',
+            'error' => class_basename($exception),
+        ]);
+
+        return response()->json([
+            'status' => 'not_ready',
+            'database' => 'disconnected',
+        ], 503);
+    }
+});
 
 Route::get('/', function () {
     return view('welcome');
