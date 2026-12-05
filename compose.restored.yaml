@@ -1,0 +1,37 @@
+﻿
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: webserver
+    ports:
+      - "127.0.0.1:8084:80"
+    depends_on:
+      app:
+        condition: service_started
+    networks:
+      - restored-network
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    env_file:
+      - .env.container
+    environment:
+      SESSION_COOKIE: lab11_restored_session
+    networks:
+      - restored-network
+      - database-network
+    restart: unless-stopped
+
+networks:
+  restored-network:
+    driver: bridge
+
+  database-network:
+    external: true
+    name: laravel-request-system-lab10_app-network
