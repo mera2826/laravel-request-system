@@ -7,7 +7,7 @@ services:
       dockerfile: Dockerfile
       target: webserver
     ports:
-      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8083:80"
     depends_on:
       app:
         condition: service_started
@@ -33,8 +33,8 @@ services:
   db:
     image: mysql:8.4
     environment:
-      MYSQL_DATABASE: laravel_request_container_db
-      MYSQL_USER: laravel_user
+      MYSQL_DATABASE: ${DB_DATABASE:?Set DB_DATABASE in .env.container}
+      MYSQL_USER: ${DB_USERNAME:?Set DB_USERNAME in .env.container}
       MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.container}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env.container}
     volumes:

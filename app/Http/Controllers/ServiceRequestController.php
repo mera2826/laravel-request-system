@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\ServiceRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class ServiceRequestController extends Controller
 {
@@ -43,7 +45,7 @@ class ServiceRequestController extends Controller
     /**
      * Display a specific service request.
      */
-    public function show(ServiceRequest $serviceRequest)
+    public function show(Request $request, ServiceRequest $serviceRequest)
     {
         Gate::authorize('view', $serviceRequest);
 
@@ -65,8 +67,10 @@ class ServiceRequestController extends Controller
      */
     public function store(Request $request)
     {
+        // Preserve administrator-only restrictions.
         Gate::authorize('create', ServiceRequest::class);
 
+        // Validate the submitted request.
         $validated = $request->validate([
             'item_name' => ['required', 'string', 'max:150'],
             'quantity' => ['required', 'integer', 'min:1'],
@@ -75,7 +79,11 @@ class ServiceRequestController extends Controller
 
         $user = $request->user();
 
-        ServiceRequest::create([
+        // Generate a unique identifier for this operation.
+        $requestId = (string) Str::uuid();
+
+        // Create the request first.
+        $record = ServiceRequest::create([
             'user_id' => $user->id,
             'requester_name' => $user->name,
             'requester_email' => $user->email,
@@ -83,6 +91,15 @@ class ServiceRequestController extends Controller
             'quantity' => $validated['quantity'],
             'purpose' => $validated['purpose'],
             'status' => 'pending',
+        ]);
+
+        // Log only after the database operation succeeds.
+        // Do not include personal or sensitive information.
+        Log::info('request.created', [
+            'timestamp' => now()->toIso8601String(),
+            'request_id' => $requestId,
+            'record_id' => $record->id,
+            'outcome' => 'success',
         ]);
 
         return redirect()
@@ -95,14 +112,28 @@ class ServiceRequestController extends Controller
      */
     public function updateStatus(Request $request, ServiceRequest $serviceRequest)
     {
+        // Only administrators may update request statuses.
         Gate::authorize('updateStatus', $serviceRequest);
 
+        // Validate the requested status.
         $validated = $request->validate([
             'status' => ['required', 'in:pending,approved,rejected'],
         ]);
 
+        // Generate a unique identifier for this operation.
+        $requestId = (string) Str::uuid();
+
+        // Update the record first.
         $serviceRequest->update([
             'status' => $validated['status'],
+        ]);
+
+        // Log only after the database operation succeeds.
+        Log::info('request.status_updated', [
+            'timestamp' => now()->toIso8601String(),
+            'request_id' => $requestId,
+            'record_id' => $serviceRequest->id,
+            'outcome' => 'success',
         ]);
 
         return redirect()
